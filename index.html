@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TrustLens — Real-Time Credibility Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0a0e14;
+    --panel:#10161f;
+    --panel-2:#141b26;
+    --line:#1f2733;
+    --cyan:#00e5c7;
+    --cyan-dim:#0a8f7f;
+    --red:#ff5c5c;
+    --amber:#ffb020;
+    --text:#e7edf4;
+    --muted:#7c8aa0;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'IBM Plex Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(circle at 15% 0%, rgba(0,229,199,0.07), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(0,229,199,0.05), transparent 50%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    min-height:100vh;
+    line-height:1.5;
+  }
+  .scanlines{
+    pointer-events:none;
+    position:fixed; inset:0; z-index:50;
+    background:repeating-linear-gradient(to bottom, rgba(255,255,255,0.012) 0px, rgba(255,255,255,0.012) 1px, transparent 1px, transparent 3px);
+    mix-blend-mode:overlay;
+  }
+  .wrap{max-width:1040px; margin:0 auto; padding:0 24px;}
+
+  /* ---------- Header ---------- */
+  header{
+    border-bottom:1px solid var(--line);
+    padding:20px 0;
+  }
+  .topbar{display:flex; align-items:center; justify-content:space-between;}
+  .logo{display:flex; align-items:center; gap:10px; font-family:var(--font-display); font-weight:700; font-size:18px; letter-spacing:0.3px;}
+  .logo .dot{width:9px; height:9px; border-radius:50%; background:var(--cyan); box-shadow:0 0 10px var(--cyan); animation:pulse 2.2s infinite ease-in-out;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:0.35;}}
+  .status{font-family:var(--font-mono); font-size:12px; color:var(--cyan); border:1px solid var(--cyan-dim); border-radius:20px; padding:5px 12px; display:flex; align-items:center; gap:8px;}
+
+  /* ---------- Hero ---------- */
+  .hero{padding:64px 0 40px;}
+  .eyebrow{font-family:var(--font-mono); font-size:12px; color:var(--cyan); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:18px;}
+  h1{font-family:var(--font-display); font-size:46px; line-height:1.08; margin:0 0 18px; font-weight:700; letter-spacing:-0.5px; max-width:780px;}
+  h1 span{color:var(--cyan);}
+  .sub{color:var(--muted); font-size:17px; max-width:600px; margin:0 0 36px;}
+
+  /* ---------- Scan Console ---------- */
+  .console{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:14px;
+    padding:24px;
+    position:relative;
+    overflow:hidden;
+  }
+  .console::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:1px;
+    background:linear-gradient(90deg, transparent, var(--cyan-dim), transparent);
+  }
+  .console-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;}
+  .console-title{font-family:var(--font-mono); font-size:12px; color:var(--muted); letter-spacing:1px; text-transform:uppercase;}
+  .modeselect{display:flex; gap:6px; background:var(--panel-2); border-radius:8px; padding:3px; border:1px solid var(--line);}
+  .modeselect button{
+    background:transparent; border:none; color:var(--muted); font-family:var(--font-mono);
+    font-size:12px; padding:6px 12px; border-radius:6px; cursor:pointer; transition:all .15s;
+  }
+  .modeselect button.active{background:var(--cyan); color:#04221e; font-weight:600;}
+
+  textarea{
+    width:100%; min-height:120px; background:var(--panel-2); border:1px solid var(--line);
+    border-radius:10px; color:var(--text); font-family:var(--font-body); font-size:14.5px;
+    padding:16px; resize:vertical; outline:none; transition:border-color .15s;
+  }
+  textarea:focus{border-color:var(--cyan-dim);}
+  textarea::placeholder{color:#4d5a6e;}
+
+  .console-foot{display:flex; justify-content:space-between; align-items:center; margin-top:16px; flex-wrap:wrap; gap:12px;}
+  .hint{font-family:var(--font-mono); font-size:11px; color:var(--muted);}
+  .scan-btn{
+    background:var(--cyan); color:#04221e; border:none; font-family:var(--font-display); font-weight:700;
+    font-size:14.5px; padding:13px 26px; border-radius:9px; cursor:pointer; display:flex; align-items:center; gap:10px;
+    transition:transform .12s, box-shadow .12s;
+  }
+  .scan-btn:hover{transform:translateY(-1px); box-shadow:0 6px 22px rgba(0,229,199,0.25);}
+  .scan-btn:disabled{opacity:.5; cursor:not-allowed; transform:none; box-shadow:none;}
+  .scan-btn .spin{width:14px; height:14px; border:2px solid #04221e; border-top-color:transparent; border-radius:50%; animation:spin .7s linear infinite; display:none;}
+  .scan-btn.loading .spin{display:inline-block;}
+  .scan-btn.loading .label{opacity:.85;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+
+  .error{
+    margin-top:14px; padding:12px 14px; background:rgba(255,92,92,0.08); border:1px solid rgba(255,92,92,0.35);
+    border-radius:8px; color:var(--red); font-family:var(--font-mono); font-size:12.5px; display:none;
+  }
+
+  /* ---------- Pipeline ---------- */
+  .pipeline{margin-top:50px; display:none;}
+  .pipeline.show{display:block;}
+  .pipeline-title{font-family:var(--font-mono); font-size:12px; color:var(--muted); letter-spacing:1.5px; text-transform:uppercase; margin-bottom:18px;}
+  .stages{display:grid; grid-template-columns:repeat(5,1fr); gap:10px;}
+  .stage{
+    background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 12px;
+    text-align:center; opacity:.4; transition:all .25s;
+  }
+  .stage.active{opacity:1; border-color:var(--cyan-dim); box-shadow:0 0 0 1px rgba(0,229,199,0.15), 0 0 18px rgba(0,229,199,0.08);}
+  .stage.done{opacity:1; border-color:var(--cyan-dim);}
+  .stage-icon{font-size:18px; margin-bottom:8px;}
+  .stage-label{font-family:var(--font-mono); font-size:10.5px; color:var(--muted); line-height:1.3;}
+  .stage.active .stage-label, .stage.done .stage-label{color:var(--text);}
+  .stage-check{color:var(--cyan); font-size:11px; margin-top:6px; display:none; font-family:var(--font-mono);}
+  .stage.done .stage-check{display:block;}
+
+  /* ---------- Results ---------- */
+  .results{margin-top:50px; display:none;}
+  .results.show{display:block; animation:fadein .4s ease;}
+  @keyframes fadein{from{opacity:0; transform:translateY(8px);} to{opacity:1; transform:translateY(0);}}
+
+  .verdict-row{display:grid; grid-template-columns:260px 1fr; gap:28px; margin-bottom:28px;}
+  @media (max-width:720px){.verdict-row{grid-template-columns:1fr;}}
+
+  .gauge-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:28px; text-align:center;
+  }
+  .gauge-wrap{position:relative; width:170px; height:170px; margin:0 auto 14px;}
+  .gauge-score{
+    position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  }
+  .gauge-num{font-family:var(--font-display); font-size:44px; font-weight:700; line-height:1;}
+  .gauge-max{font-family:var(--font-mono); font-size:11px; color:var(--muted); margin-top:4px;}
+  .verdict-badge{
+    display:inline-block; margin-top:8px; padding:6px 16px; border-radius:20px; font-family:var(--font-mono);
+    font-size:11.5px; font-weight:600; letter-spacing:0.8px; text-transform:uppercase;
+  }
+
+  .breakdown-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:24px;
+  }
+  .breakdown-title{font-family:var(--font-mono); font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:18px;}
+  .metric{margin-bottom:16px;}
+  .metric:last-child{margin-bottom:0;}
+  .metric-top{display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px;}
+  .metric-name{font-size:13.5px; font-weight:500;}
+  .metric-weight{font-family:var(--font-mono); font-size:11px; color:var(--muted);}
+  .metric-val{font-family:var(--font-mono); font-size:13px; color:var(--text);}
+  .bar-track{height:6px; background:var(--panel-2); border-radius:4px; overflow:hidden;}
+  .bar-fill{height:100%; border-radius:4px; transition:width .8s cubic-bezier(.2,.9,.3,1); width:0%;}
+
+  .formula{
+    margin-top:18px; padding:12px 14px; background:var(--panel-2); border:1px solid var(--line); border-radius:8px;
+    font-family:var(--font-mono); font-size:11.5px; color:var(--muted); text-align:center;
+  }
+
+  .evidence-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:24px; margin-bottom:20px;
+  }
+  .evidence-title{font-family:var(--font-mono); font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-bottom:14px;}
+  .evidence-list{list-style:none; margin:0; padding:0;}
+  .evidence-list li{
+    display:flex; gap:10px; padding:10px 0; border-bottom:1px solid var(--line); font-size:14px; color:var(--text);
+  }
+  .evidence-list li:last-child{border-bottom:none;}
+  .evidence-list .marker{flex-shrink:0; margin-top:2px; font-size:11px;}
+
+  .summary-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:24px;
+  }
+  .summary-card p{margin:0; font-size:14.5px; color:#cfd9e4;}
+
+  footer{margin-top:70px; padding:26px 0; border-top:1px solid var(--line); color:var(--muted); font-family:var(--font-mono); font-size:11.5px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;}
+
+  @media (max-width:600px){
+    h1{font-size:32px;}
+    .stages{grid-template-columns:repeat(3,1fr);}
+  }
+</style>
+</head>
+<body>
+<div class="scanlines"></div>
+<div class="wrap">
+
+  <header>
+    <div class="topbar">
+      <div class="logo"><span class="dot"></span>TRUSTLENS</div>
+      <div class="status" id="statusPill">● ENGINE IDLE</div>
+    </div>
+  </header>
+
+  <section class="hero">
+    <div class="eyebrow">Real-time deepfake &amp; misinformation detection</div>
+    <h1>Seeing is no longer<br><span>believing.</span> Verify before it spreads.</h1>
+    <p class="sub">Paste a claim, headline, or suspicious snippet below. TrustLens runs it through a multi-stage credibility pipeline — claim extraction, evidence retrieval, contradiction analysis — and returns an explainable trust score. No black boxes.</p>
+
+    <div class="console">
+      <div class="console-head">
+        <div class="console-title">Input Console</div>
+        <div class="modeselect">
+          <button class="active" data-mode="text">TEXT / CLAIM</button>
+          <button data-mode="url">URL</button>
+        </div>
+      </div>
+      <textarea id="inputText" placeholder="e.g. &quot;Breaking: Central bank announces emergency 2am meeting to halt currency collapse&quot;  — or paste a claim, quote, or article excerpt to verify."></textarea>
+      <div class="console-foot">
+        <div class="hint">ON-DEVICE SIMULATION · MULTI-MODAL PIPELINE · v0.9</div>
+        <button class="scan-btn" id="scanBtn"><span class="spin"></span><span class="label">Run Trust Scan →</span></button>
+      </div>
+      <div class="error" id="errorBox"></div>
+    </div>
+
+    <div class="pipeline" id="pipeline">
+      <div class="pipeline-title">High-Level Pipeline</div>
+      <div class="stages" id="stages">
+        <div class="stage" data-stage="0"><div class="stage-icon">▣</div><div class="stage-label">Claim<br>Extraction</div><div class="stage-check">✓ done</div></div>
+        <div class="stage" data-stage="1"><div class="stage-icon">◈</div><div class="stage-label">AI Content<br>Detection</div><div class="stage-check">✓ done</div></div>
+        <div class="stage" data-stage="2"><div class="stage-icon">⌖</div><div class="stage-label">Evidence<br>Retrieval (RAG)</div><div class="stage-check">✓ done</div></div>
+        <div class="stage" data-stage="3"><div class="stage-icon">⇄</div><div class="stage-label">Contradiction<br>Analysis (NLI)</div><div class="stage-check">✓ done</div></div>
+        <div class="stage" data-stage="4"><div class="stage-icon">Σ</div><div class="stage-label">Trust Score<br>Engine</div><div class="stage-check">✓ done</div></div>
+      </div>
+    </div>
+
+    <div class="results" id="results">
+      <div class="verdict-row">
+        <div class="gauge-card">
+          <div class="gauge-wrap">
+            <svg width="170" height="170" viewBox="0 0 170 170">
+              <circle cx="85" cy="85" r="74" fill="none" stroke="#1f2733" stroke-width="10"/>
+              <circle id="gaugeArc" cx="85" cy="85" r="74" fill="none" stroke="#00e5c7" stroke-width="10"
+                stroke-linecap="round" stroke-dasharray="465" stroke-dashoffset="465" transform="rotate(-90 85 85)"
+                style="transition:stroke-dashoffset 1s cubic-bezier(.2,.9,.3,1), stroke 0.3s;"/>
+            </svg>
+            <div class="gauge-score">
+              <div class="gauge-num" id="gaugeNum">--</div>
+              <div class="gauge-max">/ 100 TRUST SCORE</div>
+            </div>
+          </div>
+          <div class="verdict-badge" id="verdictBadge">PENDING</div>
+        </div>
+
+        <div class="breakdown-card">
+          <div class="breakdown-title">Score Breakdown</div>
+          <div class="metric">
+            <div class="metric-top"><span class="metric-name">Source Credibility</span><span class="metric-weight">weight 30%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="barSource" style="background:var(--cyan);"></div></div>
+          </div>
+          <div class="metric">
+            <div class="metric-top"><span class="metric-name">Evidence Support</span><span class="metric-weight">weight 40%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="barEvidence" style="background:var(--cyan);"></div></div>
+          </div>
+          <div class="metric">
+            <div class="metric-top"><span class="metric-name">Authenticity</span><span class="metric-weight">weight 30%</span></div>
+            <div class="bar-track"><div class="bar-fill" id="barAuth" style="background:var(--cyan);"></div></div>
+          </div>
+          <div class="formula">Trust Score = 0.3 × Source + 0.4 × Evidence + 0.3 × Authenticity</div>
+        </div>
+      </div>
+
+      <div class="evidence-card">
+        <div class="evidence-title">Explainability Layer</div>
+        <ul class="evidence-list" id="evidenceList"></ul>
+      </div>
+
+      <div class="summary-card">
+        <div class="evidence-title">Verdict Summary</div>
+        <p id="summaryText"></p>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>TRUSTLENS — AI-Powered Real-Time Credibility Engine</span>
+    <span>Multi-modal · Explainable · On-device first</span>
+  </footer>
+</div>
+
+<script>
+const scanBtn = document.getElementById('scanBtn');
+const inputText = document.getElementById('inputText');
+const errorBox = document.getElementById('errorBox');
+const pipeline = document.getElementById('pipeline');
+const results = document.getElementById('results');
+const statusPill = document.getElementById('statusPill');
+const stages = document.querySelectorAll('.stage');
+
+let mode = 'text';
+document.querySelectorAll('.modeselect button').forEach(b=>{
+  b.addEventListener('click', ()=>{
+    document.querySelectorAll('.modeselect button').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active'); mode = b.dataset.mode;
+    inputText.placeholder = mode === 'url'
+      ? 'https://example.com/suspicious-article'
+      : 'e.g. "Breaking: Central bank announces emergency 2am meeting to halt currency collapse" — or paste a claim, quote, or article excerpt to verify.';
+  });
+});
+
+function sleep(ms){return new Promise(r=>setTimeout(r,ms));}
+
+async function runStages(){
+  pipeline.classList.add('show');
+  for (const s of stages){ s.classList.remove('active','done'); }
+  for (let i=0;i<stages.length;i++){
+    stages[i].classList.add('active');
+    await sleep(420);
+    stages[i].classList.remove('active');
+    stages[i].classList.add('done');
+  }
+}
+
+function setBar(el, value){
+  el.style.width = value + '%';
+  el.style.background = value >= 65 ? 'var(--cyan)' : value >= 40 ? 'var(--amber)' : 'var(--red)';
+}
+
+function renderResult(data){
+  const { source, evidence, authenticity, score, verdict, points, summary } = data;
+
+  // gauge
+  const circumference = 465;
+  const offset = circumference - (circumference * score/100);
+  const gaugeArc = document.getElementById('gaugeArc');
+  const color = score >= 65 ? '#00e5c7' : score >= 40 ? '#ffb020' : '#ff5c5c';
+  gaugeArc.style.stroke = color;
+  setTimeout(()=>{ gaugeArc.style.strokeDashoffset = offset; }, 50);
+  document.getElementById('gaugeNum').textContent = score;
+  document.getElementById('gaugeNum').style.color = color;
+
+  const badge = document.getElementById('verdictBadge');
+  badge.textContent = verdict.toUpperCase();
+  badge.style.color = color;
+  badge.style.border = '1px solid ' + color;
+  badge.style.background = color + '1a';
+
+  setTimeout(()=>{
+    setBar(document.getElementById('barSource'), source);
+    setBar(document.getElementById('barEvidence'), evidence);
+    setBar(document.getElementById('barAuth'), authenticity);
+  }, 100);
+
+  const list = document.getElementById('evidenceList');
+  list.innerHTML = '';
+  points.forEach(p=>{
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="marker" style="color:${color}">●</span><span>${p}</span>`;
+    list.appendChild(li);
+  });
+
+  document.getElementById('summaryText').textContent = summary;
+
+  results.classList.add('show');
+}
+
+function localHeuristicFallback(text){
+  // simple offline heuristic so the demo still works without API access
+  const urgentWords = /(breaking|urgent|secret|shocking|won't believe|emergency|exposed|leaked)/i;
+  const hedgeWords = /(reportedly|according to|study|research|confirmed|officials said)/i;
+  let auth = 70, source = 60, evid = 55;
+  if (urgentWords.test(text)) { auth -= 25; source -= 15; }
+  if (hedgeWords.test(text)) { evid += 15; source += 10; }
+  if (text.length < 40) { evid -= 15; }
+  auth = Math.max(5, Math.min(95, auth));
+  source = Math.max(5, Math.min(95, source));
+  evid = Math.max(5, Math.min(95, evid));
+  const score = Math.round(0.3*source + 0.4*evid + 0.3*auth);
+  const verdict = score >= 65 ? 'High Credibility' : score >= 40 ? 'Uncertain' : 'Low Credibility';
+  return {
+    source, evidence: evid, authenticity: auth, score, verdict,
+    points: [
+      urgentWords.test(text) ? 'Sensationalist / urgency-driven language detected' : 'No strong sensationalist language detected',
+      hedgeWords.test(text) ? 'Contains attributable sourcing language' : 'No clear sourcing or attribution found',
+      text.length < 40 ? 'Insufficient content length to retrieve strong corroborating evidence' : 'Sufficient content for evidence retrieval pass',
+    ],
+    summary: 'Offline heuristic mode (API unavailable): this is a simplified local approximation, not a full multi-modal analysis.'
+  };
+}
+
+async function analyze(text){
+  const system = `You are TrustLens, a credibility-scoring engine. Analyze the user's claim/content and return ONLY a raw JSON object (no markdown fences, no preamble) with this exact shape:
+{
+  "source": <integer 0-100, estimated source credibility score>,
+  "evidence": <integer 0-100, evidence support score>,
+  "authenticity": <integer 0-100, authenticity / AI-generation-risk score where 100 = very likely authentic>,
+  "points": [<3-4 short explainability bullet strings, each under 100 chars, plain factual reasoning>],
+  "summary": <one or two sentence plain-language verdict summary, under 280 chars>
+}
+Be a skeptical, evidence-based fact-checker. If the claim uses sensational/urgent language, lacks attribution, or makes extraordinary claims without evidence, score lower. If it cites credible sourcing, is verifiable, or is mundane/plausible, score higher. Return ONLY the JSON object.`;
+
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-sonnet-4-6",
+      max_tokens: 1000,
+      system: system,
+      messages: [{ role: "user", content: `Analyze this ${mode === 'url' ? 'URL/article' : 'claim/text'}:\n\n${text}` }]
+    })
+  });
+
+  if (!response.ok) throw new Error('API request failed: ' + response.status);
+  const data = await response.json();
+  const textBlock = (data.content || []).map(c => c.text || '').join('\n').trim();
+  const cleaned = textBlock.replace(/```json|```/g, '').trim();
+  const parsed = JSON.parse(cleaned);
+
+  const score = Math.round(0.3*parsed.source + 0.4*parsed.evidence + 0.3*parsed.authenticity);
+  const verdict = score >= 65 ? 'High Credibility' : score >= 40 ? 'Uncertain' : 'Low Credibility';
+  return {
+    source: parsed.source, evidence: parsed.evidence, authenticity: parsed.authenticity,
+    score, verdict, points: parsed.points, summary: parsed.summary
+  };
+}
+
+scanBtn.addEventListener('click', async ()=>{
+  const text = inputText.value.trim();
+  errorBox.style.display = 'none';
+  if (!text){
+    errorBox.textContent = 'Enter a claim, headline, or URL to scan.';
+    errorBox.style.display = 'block';
+    return;
+  }
+
+  scanBtn.disabled = true;
+  scanBtn.classList.add('loading');
+  scanBtn.querySelector('.label').textContent = 'Scanning…';
+  statusPill.textContent = '● SCANNING';
+  statusPill.style.color = '#ffb020';
+  statusPill.style.borderColor = '#ffb020';
+  results.classList.remove('show');
+
+  try {
+    const [stageAnim, analysis] = await Promise.all([ runStages(), analyze(text) ]);
+    renderResult(analysis);
+    statusPill.textContent = '● SCAN COMPLETE';
+    statusPill.style.color = '#00e5c7';
+    statusPill.style.borderColor = '#0a8f7f';
+  } catch(err){
+    console.error(err);
+    await sleep(200);
+    const fallback = localHeuristicFallback(text);
+    renderResult(fallback);
+    errorBox.textContent = 'Live model unavailable — showing offline heuristic estimate instead.';
+    errorBox.style.display = 'block';
+    statusPill.textContent = '● OFFLINE MODE';
+    statusPill.style.color = '#ff5c5c';
+    statusPill.style.borderColor = '#ff5c5c';
+  } finally {
+    scanBtn.disabled = false;
+    scanBtn.classList.remove('loading');
+    scanBtn.querySelector('.label').textContent = 'Run Trust Scan →';
+  }
+});
+
+inputText.addEventListener('keydown', (e)=>{
+  if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) scanBtn.click();
+});
+</script>
+</body>
+</html>
